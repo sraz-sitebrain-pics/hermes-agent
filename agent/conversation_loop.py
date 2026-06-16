@@ -624,6 +624,23 @@ def run_conversation(
                     _base = api_msg.get("content", "")
                     if isinstance(_base, str):
                         api_msg["content"] = _base + "\n\n" + "\n\n".join(_injections)
+                    # [sitebrain] injection-size log: what got prepended to the
+                    # prompt this API call (memory recall + plugin/hook context).
+                    # ~tok is a rough len//4 estimate to avoid per-call tokenizer cost.
+                    try:
+                        _mem_chars = len(build_memory_context_block(_ext_prefetch_cache)) if _ext_prefetch_cache else 0
+                        _plug_chars = len(_plugin_user_context) if _plugin_user_context else 0
+                        _tot = _mem_chars + _plug_chars
+                        logging.getLogger("hermes.injection_size").info(
+                            "session=%s call=%s memory_recall=%dch/~%dtok "
+                            "plugin_ctx=%dch/~%dtok total=%dch/~%dtok",
+                            agent.session_id or "-", api_call_count,
+                            _mem_chars, _mem_chars // 4,
+                            _plug_chars, _plug_chars // 4,
+                            _tot, _tot // 4,
+                        )
+                    except Exception:
+                        pass
 
             # For ALL assistant messages, pass reasoning back to the API
             # This ensures multi-turn reasoning context is preserved

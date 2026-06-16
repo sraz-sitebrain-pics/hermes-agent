@@ -306,16 +306,31 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
     # ── Volatile tier (changes per session/turn — never cached) ───
     volatile_parts: List[str] = []
 
+    _mem_chars = _user_chars = 0
     if agent._memory_store:
         if agent._memory_enabled:
             mem_block = agent._memory_store.format_for_system_prompt("memory")
             if mem_block:
                 volatile_parts.append(mem_block)
+                _mem_chars = len(mem_block)
         # USER.md is always included when enabled.
         if agent._user_profile_enabled:
             user_block = agent._memory_store.format_for_system_prompt("user")
             if user_block:
                 volatile_parts.append(user_block)
+                _user_chars = len(user_block)
+    # [sitebrain] injection-size log: system-prompt-resident memory blocks
+    # (rebuilt per system-prompt build; ~tok is a rough len//4 estimate).
+    if _mem_chars or _user_chars:
+        try:
+            import logging as _logging
+            _logging.getLogger("hermes.injection_size").info(
+                "session=%s sysprompt memory=%dch/~%dtok user_profile=%dch/~%dtok",
+                getattr(agent, "session_id", None) or "-",
+                _mem_chars, _mem_chars // 4, _user_chars, _user_chars // 4,
+            )
+        except Exception:
+            pass
 
     # External memory provider system prompt block (additive to built-in)
     if agent._memory_manager:

@@ -304,6 +304,23 @@ def setup_logging(
             log_filter=_ComponentFilter(COMPONENT_PREFIXES["gui"]),
         )
 
+    # --- injection-size.log — [sitebrain] diagnostic ----------------------
+    # Per-LLM-call size of context prepended to the prompt (built-in memory
+    # recall + plugin/pre_llm_call hook context) and the system-prompt-resident
+    # memory blocks. Own logger + file so it never spams agent.log; emitters use
+    # logging.getLogger("hermes.injection_size").
+    _inj_logger = logging.getLogger("hermes.injection_size")
+    _inj_logger.setLevel(logging.INFO)
+    _inj_logger.propagate = False  # dedicated file only, not root/agent.log
+    _add_rotating_handler(
+        _inj_logger,
+        log_dir / "injection-size.log",
+        level=logging.INFO,
+        max_bytes=2 * 1024 * 1024,
+        backup_count=2,
+        formatter=RedactingFormatter(_LOG_FORMAT),
+    )
+
     if _logging_initialized and not force:
         return log_dir
 
