@@ -1047,16 +1047,22 @@ def _parse_env_var(name: str, default: str, converter=int, type_label: str = "in
 
 
 def _safe_getcwd() -> str:
-    """Return the current working directory, tolerating a deleted CWD.
+    """Return the current working directory, tolerating a CWD the process can no
+    longer resolve.
 
-    ``os.getcwd()`` raises FileNotFoundError when the process's working
-    directory has been removed out from under it (e.g. a scratch workspace
-    that was cleaned up mid-session). Fall back to TERMINAL_CWD, then the
-    user's home directory, so terminal setup never crashes on a stale CWD.
+    ``os.getcwd()`` can fail two ways:
+    - FileNotFoundError: the working directory was removed out from under the
+      process (e.g. a scratch workspace cleaned up mid-session).
+    - PermissionError (EPERM): the working directory is inaccessible to the
+      process — e.g. a launchd- or sandbox-spawned process whose CWD lives in a
+      macOS-protected folder (~/Desktop, ~/Documents, ~/Downloads). The gateway
+      hit exactly this, crashing every turn with "Operation not permitted".
+    Both are OSError; fall back to TERMINAL_CWD, then the user's home directory,
+    so terminal setup never crashes on a bad CWD.
     """
     try:
         return os.getcwd()
-    except FileNotFoundError:
+    except OSError:
         return os.getenv("TERMINAL_CWD") or os.path.expanduser("~")
 
 
